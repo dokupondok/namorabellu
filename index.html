@@ -767,8 +767,7 @@
   </main>
 
   <script>
-    // GANTI URL DI BAWAH DENGAN URL WEB APP (/exec) GOOGLE APPS SCRIPT ANDA
-    const APPS_SCRIPT_API_URL = 'https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT_ANDA/exec';
+    const APPS_SCRIPT_API_URL = 'https://script.google.com/macros/s/AKfycbyGLbug5oM7mYWnrJ0QOqNNmI-m0SSKN7upKQSqIFcE8pQOvwQevuwXcQX4k7PgCDzp/exec';
 
     const EMBEDDED_TAROMBO_DATA = null;
     const IS_OFFLINE_STANDALONE = Boolean(EMBEDDED_TAROMBO_DATA);
@@ -1284,6 +1283,10 @@
       setTimeout(() => {
         const panel = document.getElementById('kerabat-' + idOrang);
         if (panel) {
+          if (!panel.dataset.loaded && memberById[idOrang]) {
+            panel.innerHTML = renderKerabatHtml(memberById[idOrang]);
+            panel.dataset.loaded = '1';
+          }
           panel.classList.add('open');
           panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
@@ -1294,6 +1297,10 @@
       const panel = document.getElementById('kerabat-' + idOrang);
       if (!panel) return;
       const willOpen = !panel.classList.contains('open');
+      if (willOpen && !panel.dataset.loaded && memberById[idOrang]) {
+        panel.innerHTML = renderKerabatHtml(memberById[idOrang]);
+        panel.dataset.loaded = '1';
+      }
       panel.classList.toggle('open', willOpen);
       expandedIds[idOrang] = willOpen;
     }
@@ -1303,8 +1310,12 @@
       if (!panels.length) return;
       const anyClosed = Array.from(panels).some((p) => !p.classList.contains('open'));
       panels.forEach((p) => {
-        p.classList.toggle('open', anyClosed);
         const id = p.id.replace('kerabat-', '');
+        if (anyClosed && !p.dataset.loaded && memberById[id]) {
+          p.innerHTML = renderKerabatHtml(memberById[id]);
+          p.dataset.loaded = '1';
+        }
+        p.classList.toggle('open', anyClosed);
         expandedIds[id] = anyClosed;
       });
     }
@@ -1397,8 +1408,8 @@
               </div>
               <span class="badge-gen">Gen ${m.generasi}</span>
             </button>
-            <div id="kerabat-${m.idOrang}" class="kerabat-panel ${isOpen ? 'open' : ''}">
-              ${renderKerabatHtml(m)}
+            <div id="kerabat-${m.idOrang}" class="kerabat-panel ${isOpen ? 'open' : ''}" data-loaded="${isOpen ? '1' : ''}">
+              ${isOpen ? renderKerabatHtml(m) : ''}
             </div>
           </div>
         `;
@@ -1763,16 +1774,15 @@
 
     function escapeScriptJson(obj) {
       return JSON.stringify(obj)
-        .replace(/</g, '\u003c')
-        .replace(/>/g, '\u003e')
-        .replace(/&/g, '\u0026')
-        .replace(/ /g, '\u2028')
-        .replace(/ /g, '\u2029');
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/&/g, '\\u0026')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
     }
 
     function generateStandaloneHtmlContent() {
-      let htmlClone = '<!DOCTYPE html>
-' + document.documentElement.outerHTML;
+      let htmlClone = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
       const embeddedPayload = {
         exportedAt: new Date().toISOString(),
         defaultGeneration: lastLoadedMeta.defaultGeneration || 15,
@@ -1788,10 +1798,7 @@
 
       htmlClone = htmlClone.replace(
         /<div id="memberList">[\s\S]*?<\/div>\s*<\/div>\s*<section id="view-partuturan"/,
-        '<div id="memberList"></div>
-    </div>
-
-    <section id="view-partuturan"'
+        '<div id="memberList"></div>\n    </div>\n\n    <section id="view-partuturan"'
       );
 
       return htmlClone;
